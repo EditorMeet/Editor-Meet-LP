@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Header from './components/Header';
 import Hero from './components/Hero';
 import PainPoints from './components/PainPoints';
@@ -23,20 +23,57 @@ import ClientContact from './components/ClientContact';
 
 import { Applicant } from './types';
 
+type Page = 'home' | 'client' | 'privacy' | 'admin';
+
 const App: React.FC = () => {
-  const [page, setPage] = useState<'home' | 'client' | 'privacy' | 'admin'>('home');
+  const [page, setPage] = useState<Page>('home');
   const [applicants, setApplicants] = useState<Applicant[]>([]);
 
+  // ✅ URL の #（ハッシュ）からページを決める
+  useEffect(() => {
+    const applyHash = () => {
+      const hash = window.location.hash.replace('#', '') as Page | '';
+      if (hash === 'home' || hash === 'client' || hash === 'privacy' || hash === 'admin') {
+        setPage(hash);
+      } else {
+        setPage('home');
+      }
+    };
+
+    applyHash(); // 初回読み込み
+    window.addEventListener('hashchange', applyHash);
+
+    return () => {
+      window.removeEventListener('hashchange', applyHash);
+    };
+  }, []);
+
+  // ✅ ナビゲーション時に URL のハッシュも更新する
   const handleNavigate = (targetPage: string) => {
-    setPage(targetPage as 'home' | 'client' | 'privacy' | 'admin');
+    const p: Page = (targetPage as Page) || 'home';
+    setPage(p);
+
+    if (p === 'home') {
+      // home はハッシュ無しに戻す
+      window.history.replaceState(null, '', window.location.pathname);
+    } else {
+      window.location.hash = p;
+    }
+
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
-    <div className={`min-h-screen selection:bg-blue-500/30 selection:text-blue-900 ${page === 'client' ? 'bg-white text-slate-900' : 'bg-slate-900 text-slate-200'}`}>
+    <div
+      className={`min-h-screen selection:bg-blue-500/30 selection:text-blue-900 ${
+        page === 'client' ? 'bg-white text-slate-900' : 'bg-slate-900 text-slate-200'
+      }`}
+    >
       {page !== 'admin' && <Header onNavigate={handleNavigate} currentPage={page} />}
-      {page !== 'admin' && page !== 'privacy' && <SideNavigation currentPage={page} onNavigate={handleNavigate} />}
-      
+      {page !== 'admin' && page !== 'privacy' && (
+        <SideNavigation currentPage={page} onNavigate={handleNavigate} />
+      )}
+
       <main>
         {/* Creator (Home) Page */}
         {page === 'home' && (
@@ -63,14 +100,12 @@ const App: React.FC = () => {
             <ClientContact onNavigate={handleNavigate} />
           </>
         )}
-        
+
         {/* Static Pages */}
-        {page === 'privacy' && (
-          <PrivacyPolicy onBack={() => setPage('home')} />
-        )}
+        {page === 'privacy' && <PrivacyPolicy onBack={() => handleNavigate('home')} />}
 
         {page === 'admin' && (
-          <AdminDashboard applicants={applicants} onBack={() => setPage('home')} />
+          <AdminDashboard applicants={applicants} onBack={() => handleNavigate('home')} />
         )}
       </main>
 
