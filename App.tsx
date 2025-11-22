@@ -29,10 +29,11 @@ const App: React.FC = () => {
   const [page, setPage] = useState<Page>('home');
   const [applicants, setApplicants] = useState<Applicant[]>([]);
 
-  // ✅ URL の #（ハッシュ）からページを決める
+  // ✅ 初回ロード & 戻る/進むで URL の # からページを決める
   useEffect(() => {
     const applyHash = () => {
       const hash = window.location.hash.replace('#', '') as Page | '';
+
       if (hash === 'home' || hash === 'client' || hash === 'privacy' || hash === 'admin') {
         setPage(hash);
       } else {
@@ -40,7 +41,7 @@ const App: React.FC = () => {
       }
     };
 
-    applyHash(); // 初回読み込み
+    applyHash(); // 初回
     window.addEventListener('hashchange', applyHash);
 
     return () => {
@@ -48,13 +49,13 @@ const App: React.FC = () => {
     };
   }, []);
 
-  // ✅ ナビゲーション時に URL のハッシュも更新する
+  // ✅ ナビゲーション時に URL の # も更新する
   const handleNavigate = (targetPage: string) => {
     const p: Page = (targetPage as Page) || 'home';
     setPage(p);
 
     if (p === 'home') {
-      // home はハッシュ無しに戻す
+      // home のときは # を消す
       window.history.replaceState(null, '', window.location.pathname);
     } else {
       window.location.hash = p;
