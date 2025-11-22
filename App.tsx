@@ -1,4 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
+import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+
+// Components
 import Header from './components/Header';
 import Hero from './components/Hero';
 import PainPoints from './components/PainPoints';
@@ -23,95 +26,103 @@ import ClientContact from './components/ClientContact';
 
 import { Applicant } from './types';
 
-type Page = 'home' | 'client' | 'privacy' | 'admin';
+// ページごとの中身を管理するコンポーネント
+const MainContent: React.FC = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [applicants] = React.useState<Applicant[]>([]); // Admin用（必要ならロジック追加）
 
-const App: React.FC = () => {
-  const [page, setPage] = useState<Page>('home');
-  const [applicants, setApplicants] = useState<Applicant[]>([]);
+  // URLから現在のページを判定
+  const isClientPage = location.pathname === '/company';
+  const isAdminPage = location.pathname === '/admin';
+  const isPrivacyPage = location.pathname === '/privacy';
 
-  // ✅ 初回ロード & 戻る/進むで URL の # からページを決める
-  useEffect(() => {
-    const applyHash = () => {
-      const hash = window.location.hash.replace('#', '') as Page | '';
-
-      if (hash === 'home' || hash === 'client' || hash === 'privacy' || hash === 'admin') {
-        setPage(hash);
-      } else {
-        setPage('home');
-      }
-    };
-
-    applyHash(); // 初回
-    window.addEventListener('hashchange', applyHash);
-
-    return () => {
-      window.removeEventListener('hashchange', applyHash);
-    };
-  }, []);
-
-  // ✅ ナビゲーション時に URL の # も更新する
+  // 既存コンポーネントへの互換性を持たせるためのナビゲーション関数
   const handleNavigate = (targetPage: string) => {
-    const p: Page = (targetPage as Page) || 'home';
-    setPage(p);
-
-    if (p === 'home') {
-      // home のときは # を消す
-      window.history.replaceState(null, '', window.location.pathname);
-    } else {
-      window.location.hash = p;
-    }
-
+    if (targetPage === 'home') navigate('/');
+    else if (targetPage === 'client') navigate('/company');
+    else navigate(`/${targetPage}`);
+    
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // 現在のページIDを算出（Header等に渡すため）
+  const getCurrentPageId = () => {
+    if (location.pathname === '/company') return 'client';
+    if (location.pathname === '/admin') return 'admin';
+    if (location.pathname === '/privacy') return 'privacy';
+    return 'home';
+  };
+
+  const currentPage = getCurrentPageId();
 
   return (
     <div
       className={`min-h-screen selection:bg-blue-500/30 selection:text-blue-900 ${
-        page === 'client' ? 'bg-white text-slate-900' : 'bg-slate-900 text-slate-200'
+        isClientPage ? 'bg-white text-slate-900' : 'bg-slate-900 text-slate-200'
       }`}
     >
-      {page !== 'admin' && <Header onNavigate={handleNavigate} currentPage={page} />}
-      {page !== 'admin' && page !== 'privacy' && (
-        <SideNavigation currentPage={page} onNavigate={handleNavigate} />
+      {/* Admin以外でHeader表示 */}
+      {!isAdminPage && (
+        <Header onNavigate={handleNavigate} currentPage={currentPage} />
+      )}
+
+      {/* AdminとPrivacy以外でサイドナビ表示 */}
+      {!isAdminPage && !isPrivacyPage && (
+        <SideNavigation currentPage={currentPage} onNavigate={handleNavigate} />
       )}
 
       <main>
-        {/* Creator (Home) Page */}
-        {page === 'home' && (
-          <>
-            <Hero />
-            <PainPoints />
-            <ValueProp />
-            <Features />
-            <Target />
-            <Flow />
-            <FAQ />
-            <EntryForm />
-          </>
-        )}
+        <Routes>
+          {/* 編集者向け（トップページ） */}
+          <Route path="/" element={
+            <>
+              <Hero />
+              <PainPoints />
+              <ValueProp />
+              <Features />
+              <Target />
+              <Flow />
+              <FAQ />
+              <EntryForm />
+            </>
+          } />
 
-        {/* Client (Enterprise) Page */}
-        {page === 'client' && (
-          <>
-            <ClientHero />
-            <ClientFeatures />
-            <ClientService />
-            <ClientFlow />
-            <ClientFAQ />
-            <ClientContact onNavigate={handleNavigate} />
-          </>
-        )}
+          {/* 企業向けページ */}
+          <Route path="/company" element={
+            <>
+              <ClientHero />
+              <ClientFeatures />
+              <ClientService />
+              <ClientFlow />
+              <ClientFAQ />
+              <ClientContact onNavigate={handleNavigate} />
+            </>
+          } />
 
-        {/* Static Pages */}
-        {page === 'privacy' && <PrivacyPolicy onBack={() => handleNavigate('home')} />}
+          {/* 固定ページ */}
+          <Route path="/privacy" element={
+            <PrivacyPolicy onBack={() => handleNavigate('home')} />
+          } />
 
-        {page === 'admin' && (
-          <AdminDashboard applicants={applicants} onBack={() => handleNavigate('home')} />
-        )}
+          <Route path="/admin" element={
+            <AdminDashboard applicants={applicants} onBack={() => handleNavigate('home')} />
+          } />
+        </Routes>
       </main>
 
-      {page !== 'admin' && <Footer onNavigate={handleNavigate} />}
+      {/* Admin以外でFooter表示 */}
+      {!isAdminPage && <Footer onNavigate={handleNavigate} />}
     </div>
+  );
+};
+
+// アプリ全体のラッパー
+const App: React.FC = () => {
+  return (
+    <BrowserRouter>
+      <MainContent />
+    </BrowserRouter>
   );
 };
 
